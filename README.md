@@ -36,104 +36,140 @@ composer require alto/code-slicer
 
 CodeSlicer requires PHP 8.4 or later, the tokenizer extension, and `alto/language`.
 
-## Quick Start
+## Quick start
 
-Select a PHP method from an in-memory source:
+Load a file and select a complete declaration. Code Slicer finds its closing boundary:
 
 ```php
 use Alto\Code\Slicer\CodeSource;
 
-$source = CodeSource::fromString(
-    <<<'PHP'
-final class Checkout
-{
-    public function complete(): void
-    {
-        // ...
-    }
-}
-PHP,
-    'php',
-    'Checkout.php',
-);
-
-$slice = $source
+$slice = CodeSource::fromFile('Checkout.php')
     ->slice()
-    ->method('complete');
+    ->class('Checkout')
+    ->method('total');
 
 echo $slice->content();
 ```
 
-Every selection returns a new `CodeSlice`; the source and previous slices remain unchanged.
+For a `Checkout` class with this method, the result includes its body and closing brace:
 
-## Creating sources
-
-`fromFile()` reads a local file and resolves its language through `alto/language`:
-
-```php
-$source = CodeSource::fromFile('assets/checkout_controller.js');
-
-$source->language()?->slug; // javascript
-$source->name();            // assets/checkout_controller.js
-$source->lineCount();
+```php partial
+    /**
+     * Apply VAT to the order subtotal.
+     */
+    public function total(array $prices): float
+    {
+        return array_sum($prices) * 1.2;
+    }
 ```
 
-For in-memory code, pass an optional language explicitly. The optional name is metadata and does
-not imply that a file exists:
+The original indentation, attached docblock, attributes, and source line numbers are preserved.
+Every selector returns a new `CodeSlice`; the source and previous slices remain unchanged.
+
+## Examples by language
+
+All selectors are called from PHP. The selected source can be in any supported language.
+The linked guides show each complete input file, the selection, and the exact result.
+
+### JavaScript and TypeScript
+
+Select a JavaScript function by name:
 
 ```php
-use Alto\Code\Slicer\CodeSource;
-
-$source = CodeSource::fromString($code, 'php', 'Example.php');
+$slice = CodeSource::fromFile('checkout.js')->slice()->function('formatPrice');
+echo $slice->content();
 ```
 
-Unknown and unnamed sources carry `null` as their language. Text and line selectors still work;
-structural selectors fail explicitly.
+Result:
 
-## Selecting code
+```javascript
+export function formatPrice(amount) {
+    return `${amount.toFixed(2)} EUR`;
+}
+```
 
-Line numbers are one-based, inclusive, and always refer to the complete source:
+TypeScript uses the same selectors and retains parameter and return types:
 
 ```php
-$slice = $source->lines(20, 42);
-$narrower = $slice->lines(24, 30);
+$slice = CodeSource::fromFile('Checkout.ts')->slice()->class('Checkout')->method('total');
+echo $slice->content();
 ```
 
-Text selectors are exact, case-sensitive, and limited to the current slice:
+Result:
+
+```typescript
+    total(prices: number[]): number {
+        return prices.reduce((sum, price) => sum + price, 0);
+    }
+```
+
+[JavaScript and TypeScript examples](docs/javascript-typescript.md)
+
+### CSS
+
+Select a rule inside a specific media query:
 
 ```php
-$slice = $source->slice()
-    ->after('// example:start')
-    ->before('// example:end');
+$slice = CodeSource::fromFile('checkout.css')
+    ->slice()
+    ->atRule('media', '(width >= 48rem)')
+    ->rule('.checkout');
+echo $slice->content();
 ```
 
-Missing boundaries and attempts to expand a slice throw explicit exceptions rather than returning
-an approximate result.
+Result:
 
-## Structural selectors
+```css
+    .checkout {
+        grid-template-columns: 2fr 1fr;
+    }
+```
 
-The available selectors follow each language's own vocabulary:
+[CSS examples](docs/css.md)
 
-| Language | Selectors |
-| --- | --- |
-| PHP | `class()`, `method()`, `beforeNextClass()`, `beforeNextMethod()`, `beforeMethod()`, `afterMethod()` |
-| JavaScript and TypeScript | PHP selectors plus `function()` |
-| CSS | `rule()`, `atRule()` |
-| Twig | `block()`, `macro()` |
+### Twig
 
-Selectors compose to resolve scope and ambiguity:
+Select the complete `title` block, including its matching `endblock`:
 
 ```php
-$slice = $source->slice()
-    ->class('CheckoutController')
-    ->method('connect');
+$slice = CodeSource::fromFile('checkout.html.twig', 'twig')->slice()->block('title');
+echo $slice->content();
 ```
 
-CSS at-rules can optionally include their prelude:
+Result:
 
-```php
-$slice = $source->slice()->atRule('media', '(width >= 48rem)');
+```twig
+{% block title %}
+    {% if cart.items is not empty %}
+        Your order ({{ cart.items|length }} items)
+    {% else %}
+        Your cart is empty
+    {% endif %}
+{% endblock title %}
 ```
+
+Nested blocks are matched to their own closing tags. The caller only supplies the block name.
+
+[Twig examples](docs/twig.md)
+
+### Available selectors
+
+| Source language | Structural selectors | Examples |
+| --- | --- | --- |
+| PHP | `class()`, `method()`, `beforeNextClass()`, `beforeNextMethod()`, `beforeMethod()`, `afterMethod()` | [PHP](docs/php.md) |
+| JavaScript and TypeScript | PHP selectors plus `function()` | [JavaScript and TypeScript](docs/javascript-typescript.md) |
+| CSS | `rule()`, `atRule()` | [CSS](docs/css.md) |
+| Twig | `block()`, `macro()` | [Twig](docs/twig.md) |
+
+HTML, SVG, YAML, Markdown, `.env`, and other text sources support line and literal-text
+selection. See [text and line examples](docs/text-and-lines.md) for their current capabilities.
+
+`fromFile()` resolves the language through `alto/language`. Pass a language explicitly when
+needed, or use `CodeSource::fromString($code, 'twig')` for an in-memory source.
+
+Missing symbols, unsupported structural selectors, and invalid ranges throw explicit exceptions.
+See the [public API](docs/public-api.md) for matching rules and
+[getting started](docs/getting-started.md) for source creation and line coordinates.
 
 ## Projection
 

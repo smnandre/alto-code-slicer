@@ -1,0 +1,9 @@
+{
+    "parents": {
+        "languages/php": "languages",
+        "languages/js": "languages",
+        "languages/ts": "languages",
+        "languages/css": "languages",
+        "languages/twig": "languages"
+    }
+}
