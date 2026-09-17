@@ -49,6 +49,6 @@ returns source text and ranges; rendering belongs to the consuming application.
 
 ## Package
 
-- [Changelog](../CHANGELOG.md)
-- [Contributing](../CONTRIBUTING.md)
-- [Support](../SUPPORT.md)
+- [Changelog](https://github.com/altophp/code-slicer/blob/main/CHANGELOG.md)
+- [Contributing](https://github.com/altophp/code-slicer/blob/main/CONTRIBUTING.md)
+- [Support](https://github.com/altophp/code-slicer/blob/main/SUPPORT.md)
